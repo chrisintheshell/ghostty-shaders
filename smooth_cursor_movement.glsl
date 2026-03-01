@@ -5,6 +5,7 @@
 // ── Tunables ──────────────────────────────────────────────
 const float DURATION  = 0.22;   // animation duration in seconds
 const float EDGE_SOFT = 1.5;    // pixel softness on cursor edges
+const float HIDE_MATCH = 0.12;  // color-match threshold for destination cursor masking
 // ─────────────────────────────────────────────────────────
 
 // Cubic ease-out: immediate movement, smooth deceleration into destination
@@ -52,10 +53,19 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         float sdfReal = sdfRect(vu, currCenter, halfSize);
         float sdfAnim = sdfRect(vu, lerpCenter, halfSize);
 
-        // Hide the real cursor — the fast ease-out means the animated
-        // cursor covers this area within 1-2 frames
-        if (sdfReal <= 0.0) {
-            fragColor.a = 0.0;
+        // Hide the real cursor at the destination while the animated cursor moves.
+        // Sample a fallback background color from the previous cursor cell and
+        // apply it only to pixels that closely match the cursor color.
+        // Only mask parts of the real destination cursor that are not already
+        // covered by the animated cursor. This prevents early destination flashes.
+        if (sdfReal <= 0.0 && sdfAnim > 0.0) {
+            vec2 prevBgPixel = iPreviousCursor.xy + iPreviousCursor.zw * vec2(0.5, -0.5);
+            prevBgPixel = clamp(prevBgPixel, vec2(0.0), iResolution.xy);
+            vec4 bgColor = texture(iChannel0, prevBgPixel / iResolution.xy);
+
+            // Tight threshold to target destination cursor-colored pixels only.
+            float cursorMatch = 1.0 - smoothstep(0.0, HIDE_MATCH, distance(fragColor.rgb, iCurrentCursorColor.rgb));
+            fragColor = mix(fragColor, bgColor, cursorMatch);
         }
 
         // Draw the animated cursor at the interpolated position
