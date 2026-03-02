@@ -3,7 +3,7 @@
 // the previous and current cursor positions.
 
 // ── Tunables ──────────────────────────────────────────────
-const float DURATION  = 0.22;   // animation duration in seconds
+const float DURATION  = 0.20;   // animation duration in seconds
 const float EDGE_SOFT = 1.5;    // pixel softness on cursor edges
 const float HIDE_MATCH = 0.12;  // color-match threshold for destination cursor masking
 // ─────────────────────────────────────────────────────────
