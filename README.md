@@ -11,6 +11,7 @@ Creates a smooth cursor glide between `iPreviousCursor` and `iCurrentCursor` usi
 - Primary effect: smooth cursor motion with deceleration into the destination cell.
 - Destination handling: masks the terminal's real destination cursor during animation to reduce early destination flashes, then reveals the final cursor when animation completes.
 - Geometry: uses signed-distance rectangles for cursor placement and edge antialiasing.
+- Cursor colors: reads the fixed `cursor-color` and `cursor-text` from the Ghostty config (falling back to the background when `cursor-text` is unset). Ghostty's frame only holds the character under the cursor in the cursor colors, so while the cursor glides onto it, the shader shows it in the color of a neighboring character (or the default foreground next to blank cells).
 - Key tunables: `DURATION`, `EDGE_SOFT`, `HIDE_MATCH`.
 
 ### `cursor_blaze.glsl`
