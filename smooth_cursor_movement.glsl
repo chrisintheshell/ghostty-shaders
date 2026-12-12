@@ -3,7 +3,7 @@
 // the previous and current cursor positions.
 
 // ── Tunables ──────────────────────────────────────────────
-const float DURATION  = 0.19;   // animation duration in seconds
+const float DURATION  = 0.14;   // animation duration in seconds
 const float EDGE_SOFT = 1.5;    // pixel softness on cursor edges
 const float HIDE_MATCH = 0.12;  // color-match threshold for destination cursor masking
 // ─────────────────────────────────────────────────────────
@@ -29,9 +29,9 @@ float sdfRect(vec2 p, vec2 center, vec2 halfSize) {
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 }
 
-// Background color near a cell (pixel rect: xy = top-left, zw = size).
-// The cell's center often holds glyph ink (e.g. the character just typed),
-// so sample its inset corners instead and keep the sample least like the
+// Background color near a rect of cells (pixel rect: xy = top-left, zw = size).
+// Cell centers often hold glyph ink (e.g. the character just typed), so
+// sample the rect's inset corners instead and keep the sample least like the
 // cursor color.
 vec4 sampleCellBackground(vec4 cell) {
     vec2 lo = vec2(cell.x, cell.y - cell.w) + 1.5;
@@ -76,24 +76,43 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         float sdfReal = sdfRect(vu, currCenter, halfSize);
         float sdfAnim = sdfRect(vu, lerpCenter, halfSize);
 
-        // Hide the real cursor at the destination while the animated cursor moves.
-        // Sample a background color from the previous cursor cell and apply it
-        // only to pixels that closely match the cursor color.
-        // Only mask parts of the real destination cursor that are not already
-        // covered by the animated cursor. This prevents early destination flashes.
-        if (sdfReal <= 0.0 && sdfAnim > 0.0) {
-            vec4 bgColor = sampleCellBackground(iPreviousCursor);
+        float aaSize = norm(vec2(EDGE_SOFT, 0.0), 0.0).x;
+        bool inDest = sdfReal <= 0.0;
+        bool blockCursor = iCurrentCursorStyle == CURSORSTYLE_BLOCK && iCursorVisible != 0;
+        vec4 frame = fragColor;
 
-            // Tight threshold to target destination cursor-colored pixels only.
-            float cursorMatch = 1.0 - smoothstep(0.0, HIDE_MATCH, distance(fragColor.rgb, iCurrentCursorColor.rgb));
-            fragColor = mix(fragColor, bgColor, cursorMatch);
+        // Hide the real cursor at the destination while the animated cursor moves,
+        // wherever the animated cursor does not fully cover it.
+        if (inDest && sdfAnim > -aaSize) {
+            // Background of the destination row, read from the neighboring cells.
+            vec4 cell = iCurrentCursor;
+            vec4 bgColor = sampleCellBackground(vec4(cell.x - cell.z, cell.y, cell.z * 3.0, cell.w));
+
+            if (blockCursor) {
+                // A block cursor fills the cell with the cursor color and draws the
+                // glyph in the background color. Swap the two to restore the cell as
+                // it looks without the cursor. With cursor-color = cell-foreground
+                // this restores the glyph's own color.
+                fragColor.rgb = clamp(iCurrentCursorColor.rgb + bgColor.rgb - fragColor.rgb, 0.0, 1.0);
+            } else {
+                // Other styles only cover part of the cell: paint out the pixels that
+                // closely match the cursor color.
+                float cursorMatch = 1.0 - smoothstep(0.0, HIDE_MATCH, distance(fragColor.rgb, iCurrentCursorColor.rgb));
+                fragColor = mix(fragColor, bgColor, cursorMatch);
+            }
         }
 
-        // Draw the animated cursor at the interpolated position
-        float aaSize = norm(vec2(EDGE_SOFT, 0.0), 0.0).x;
+        // Draw the animated cursor at the interpolated position. Where it overlaps
+        // the destination cell, show the real block cursor from the frame, so the
+        // glyph there appears as it will once the cursor arrives instead of
+        // vanishing into a solid block.
         float alpha = 1.0 - smoothstep(-aaSize, 0.0, sdfAnim);
         if (alpha > 0.001) {
-            fragColor = mix(fragColor, iCurrentCursorColor, iCurrentCursorColor.a * alpha);
+            if (inDest && blockCursor) {
+                fragColor = mix(fragColor, frame, alpha);
+            } else {
+                fragColor = mix(fragColor, iCurrentCursorColor, iCurrentCursorColor.a * alpha);
+            }
         }
     }
 }
