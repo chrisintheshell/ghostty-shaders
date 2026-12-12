@@ -29,6 +29,29 @@ float sdfRect(vec2 p, vec2 center, vec2 halfSize) {
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
 }
 
+// Background color near a cell (pixel rect: xy = top-left, zw = size).
+// The cell's center often holds glyph ink (e.g. the character just typed),
+// so sample its inset corners instead and keep the sample least like the
+// cursor color.
+vec4 sampleCellBackground(vec4 cell) {
+    vec2 lo = vec2(cell.x, cell.y - cell.w) + 1.5;
+    vec2 hi = vec2(cell.x + cell.z, cell.y) - 1.5;
+    vec2 pts[4] = vec2[4](vec2(lo.x, hi.y), hi, lo, vec2(hi.x, lo.y));
+
+    vec4 best = vec4(0.0);
+    float bestDist = -1.0;
+    for (int i = 0; i < 4; i++) {
+        vec2 p = clamp(pts[i], vec2(0.0), iResolution.xy - 1.0);
+        vec4 c = texture(iChannel0, p / iResolution.xy);
+        float d = distance(c.rgb, iCurrentCursorColor.rgb);
+        if (d > bestDist) {
+            bestDist = d;
+            best = c;
+        }
+    }
+    return best;
+}
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     fragColor = texture(iChannel0, fragCoord.xy / iResolution.xy);
 
@@ -54,14 +77,12 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         float sdfAnim = sdfRect(vu, lerpCenter, halfSize);
 
         // Hide the real cursor at the destination while the animated cursor moves.
-        // Sample a fallback background color from the previous cursor cell and
-        // apply it only to pixels that closely match the cursor color.
+        // Sample a background color from the previous cursor cell and apply it
+        // only to pixels that closely match the cursor color.
         // Only mask parts of the real destination cursor that are not already
         // covered by the animated cursor. This prevents early destination flashes.
         if (sdfReal <= 0.0 && sdfAnim > 0.0) {
-            vec2 prevBgPixel = iPreviousCursor.xy + iPreviousCursor.zw * vec2(0.5, -0.5);
-            prevBgPixel = clamp(prevBgPixel, vec2(0.0), iResolution.xy);
-            vec4 bgColor = texture(iChannel0, prevBgPixel / iResolution.xy);
+            vec4 bgColor = sampleCellBackground(iPreviousCursor);
 
             // Tight threshold to target destination cursor-colored pixels only.
             float cursorMatch = 1.0 - smoothstep(0.0, HIDE_MATCH, distance(fragColor.rgb, iCurrentCursorColor.rgb));
