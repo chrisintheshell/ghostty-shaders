@@ -4,7 +4,7 @@ This repository contains GLSL shaders for Ghostty cursor effects.
 
 ## Shaders
 
-### `smooth_cursor_movement.glsl` (WIP)
+### `smooth_cursor_movement.glsl`
 
 Creates a smooth cursor glide between `iPreviousCursor` and `iCurrentCursor` using cubic ease-out interpolation.
 
