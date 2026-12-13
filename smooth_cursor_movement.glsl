@@ -10,7 +10,7 @@
 
 // ── Tunables ──────────────────────────────────────────────
 const float DURATION  = 0.14;   // animation duration in seconds
-const float EDGE_SOFT = 1.0;    // pixel softness on cursor edges (1.0 matches the crisp real cursor)
+const float EDGE_SOFT = 1.0;    // pixel softness on cursor edges (1.0 is crisp at whole-pixel positions)
 // ─────────────────────────────────────────────────────────
 
 // Cubic ease-out: immediate movement, smooth deceleration into destination
@@ -36,22 +36,27 @@ float sdfRect(vec2 p, vec2 center, vec2 halfSize) {
 }
 
 // Background color of a cell (pixel rect: xy = top-left, zw = size). Glyph ink
-// rarely reaches a cell's corners, so sample its inset corners and keep the one
-// least like the cursor color.
+// rarely reaches a cell's corners, so sample its four inset corners and keep the
+// color most of them share.
 vec3 cellBackground(vec4 cell) {
     vec2 lo = vec2(cell.x, cell.y - cell.w) + 1.5;
     vec2 hi = vec2(cell.x + cell.z, cell.y) - 1.5;
     vec2 pts[4] = vec2[4](vec2(lo.x, hi.y), hi, lo, vec2(hi.x, lo.y));
-
-    vec3 best = vec3(0.0);
-    float bestDist = -1.0;
+    vec3 c[4];
     for (int i = 0; i < 4; i++) {
-        vec2 p = clamp(pts[i], vec2(0.0), iResolution.xy - 1.0);
-        vec3 c = texture(iChannel0, p / iResolution.xy).rgb;
-        float d = distance(c, iCurrentCursorColor.rgb);
-        if (d > bestDist) {
-            bestDist = d;
-            best = c;
+        c[i] = texture(iChannel0, clamp(pts[i], vec2(0.0), iResolution.xy - 1.0) / iResolution.xy).rgb;
+    }
+
+    vec3 best = c[0];
+    int bestVotes = 0;
+    for (int i = 0; i < 4; i++) {
+        int votes = 0;
+        for (int j = 0; j < 4; j++) {
+            if (distance(c[i], c[j]) < 0.01) votes++;
+        }
+        if (votes > bestVotes) {
+            bestVotes = votes;
+            best = c[i];
         }
     }
     return best;
