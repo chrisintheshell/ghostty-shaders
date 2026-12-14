@@ -12,7 +12,7 @@
 // shader fails to load.
 
 // ── Tunables ──────────────────────────────────────────────
-const float DURATION  = 0.14;   // animation duration in seconds
+const float DURATION  = 0.12;   // animation duration in seconds
 const float EDGE_SOFT = 1.0;    // pixel softness on cursor edges (1.0 is crisp at whole-pixel positions)
 // ─────────────────────────────────────────────────────────
 
