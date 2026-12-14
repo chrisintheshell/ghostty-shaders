@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: CC0-1.0
+// Shader by Chris Jones (https://github.com/chrisintheshell), 2026
+//
 // smooth_cursor_movement.glsl – Gliding Mode
 // Simulates smooth cursor movement by interpolating between
 // the previous and current cursor positions.
